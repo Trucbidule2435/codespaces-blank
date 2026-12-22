@@ -1,0 +1,42 @@
+import FreeCAD, FreeCADGui
+from PySide import QtCore
+import __main__
+
+NOM_OBJET_HAUT = "Body002"   # ou "Body002", selon le test      # objet dont la position change quand le pad glisse
+NOM_TABLEUR    = "Spreadsheet"
+INTERVALLE_MS  = 50
+
+# Arrête l'ancien suivi s'il existe
+ancien = getattr(__main__, "suivi_ressort_timer", None)
+if ancien is not None:
+    ancien.stop()
+    ancien.deleteLater()
+
+def position():
+    doc = FreeCAD.ActiveDocument
+    haut = doc.getObject(NOM_OBJET_HAUT)
+    try:
+        return round(haut.Shape.BoundBox.ZMin, 3)
+    except Exception:
+        return round(haut.Placement.Base.z, 3)
+
+__main__.suivi_ressort_etat = {"dernier": position()}
+
+def verifier():
+    try:
+        doc = FreeCAD.ActiveDocument
+        p = position()
+        FreeCAD.Console.PrintMessage("Position lue : %s (avant : %s)\n" % (p, __main__.suivi_ressort_etat["dernier"]))
+        if p != __main__.suivi_ressort_etat["dernier"]:
+            __main__.suivi_ressort_etat["dernier"] = p
+            doc.getObject(NOM_TABLEUR).touch()
+            doc.recompute()
+    except Exception as e:
+        FreeCAD.Console.PrintError("Suivi ressort : %s\n" % e)
+
+__main__.suivi_ressort_verifier = verifier
+timer = QtCore.QTimer(FreeCADGui.getMainWindow())
+timer.timeout.connect(verifier)
+timer.start(INTERVALLE_MS)
+__main__.suivi_ressort_timer = timer
+FreeCAD.Console.PrintMessage("Suivi ressort actif\n")
